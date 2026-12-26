@@ -44,7 +44,24 @@
   });
   addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
 
-  let audio;
+  let audio, music;
+  const SUNNY = ["title", "street", "crumble", "beaten", "won"];
+  function wakeAudio() {
+    if (!window.AudioContext) return;
+    if (!audio) {
+      audio = new AudioContext();
+      music = Music.create(audio);
+      setInterval(() => music.schedule(), 40);
+    }
+    if (!document.hidden) audio.resume();
+  }
+  addEventListener("pointerdown", wakeAudio);
+  addEventListener("keydown", wakeAudio);
+  document.addEventListener("visibilitychange", () => audio?.[document.hidden ? "suspend" : "resume"]());
+  const mute = document.getElementById("mute");
+  const toggleSound = () => { wakeAudio(); if (music) mute.textContent = music.toggle() ? "Sound: off" : "Sound: on"; };
+  mute.onclick = () => { mute.blur(); toggleSound(); };
+  addEventListener("keydown", e => { if (e.code === "KeyM" && !e.repeat) toggleSound(); });
   function sound(freq, to, seconds, type = "square", volume = 0.05) {
     if (!audio) return;
     const osc = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
@@ -63,7 +80,7 @@
     S = { hero, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
           p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, hp: MAX_HP, stun: 0, safe: 0 },
           boss: null, bolts: [], shop: Workshop.create() };
-    say("A sunny day at home. Let's take a walk!", 3);
+    say("A snowy day at home. Let's take a walk!", 3);
   }
   const say = (text, seconds = 2.5) => { S.message = text; S.messageT = seconds; };
   const go = scene => { S.scene = scene; S.sceneT = 0; };
@@ -92,8 +109,11 @@
     if (p.y >= GROUND_Y) p.vy = 0;
     if (pressed.magic && !stunned && p.cool <= 0) {
       p.cool = 0.5; p.punch = 0.22;
-      S.bolts.push({ x: p.x + p.face * 14, y: p.y - hero.magic, dir: p.face });
-      sound(520, 1400, 0.18, "triangle", 0.09);
+      if (S.scene === "street") sound(300, 110, 0.09, "triangle", 0.08);    // just a punch up here
+      else {
+        S.bolts.push({ x: p.x + p.face * 14, y: p.y - hero.magic, dir: p.face });
+        sound(520, 1400, 0.18, "triangle", 0.09);
+      }
     }
     for (const b of S.bolts) b.x += b.dir * 210 * dt;
     S.bolts = S.bolts.filter(b => b.x > S.cam - 10 && b.x < S.cam + VIEW_W + 10);
@@ -302,11 +322,12 @@
     const p = S.p;
     if (S.scene === "street" || S.scene === "crumble") {
       const hole = S.scene === "crumble" && S.sceneT > 0.9 ? { x: HOLE_AT - 24, w: 48 } : null;
-      drawStreet(g, S.cam, hole);
+      drawStreet(g, S.cam, hole, S.t);
       if (S.scene === "crumble" && !hole) {                 // cracks
         for (let i = 0; i < S.sceneT * 30; i++) box(g, p.x - S.cam - 14 + i, 151 + (i * 7) % 6, 2, 2, "#2a1c18");
       }
       drawHero(p.x, p.y);
+      drawSnow(g, S.cam, S.t);
     } else if (S.scene === "falling") {
       box(g, 0, 0, VIEW_W, VIEW_H, "#1a1016");
       for (let i = 0; i < 40; i++) {
@@ -390,7 +411,7 @@
     S.scene = "title"; S.messageT = 0;
     show("The Journey to Jasperkine", "Level 1: The Escape From Krampus<br>Who will you play?",
       Object.entries(HEROES).map(([id, h]) => [h.name, () => {
-        audio ??= window.AudioContext && new AudioContext();
+        wakeAudio();
         newRun(id);
       }]));
   }
@@ -399,7 +420,8 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - (last ?? now)) / 1000);
     last = now;
-    if (S.scene === "title") { S.t += dt; drawStreet(g, 0, null); }
+    music?.set(S.scene === "fight" ? "boss" : SUNNY.includes(S.scene) ? "jolly" : "creepy");
+    if (S.scene === "title") { S.t += dt; drawStreet(g, 0, null, S.t); drawSnow(g, 0, S.t); }
     else {
       if (S.scene !== "lost" && S.scene !== "won") update(dt);
       draw();
@@ -412,7 +434,7 @@
     .then(() => {
       title();
       requestAnimationFrame(loop);
-      window.jasperkine = { get state() { return S; } };     // for testing
+      window.jasperkine = { get state() { return S; }, get track() { return music?.track; } };     // for testing
     })
     .catch(err => { overlay.textContent = err.message; });
 })();
