@@ -2,63 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Journey to Jasperkine – Characters</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Journey to Jasperkine</title>
 <style>
-  body { margin: 0; padding: 24px 16px; background: #1d1b2a; color: #f4efe6;
-         font: 16px/1.4 system-ui, sans-serif; text-align: center; }
-  canvas { width: 100%; max-width: 768px; background: #bcd6e8; image-rendering: pixelated; }
-  .names { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 768px; margin: 4px auto; }
-  button { font: inherit; margin: 12px 4px; padding: 8px 18px; }
-  button[aria-pressed="true"] { background: #f2c14e; border-color: #f2c14e; color: #1d1b2a; }
+  body { margin: 0; background: #0d0b14; color: #f4efe6; font: 16px/1.4 system-ui, sans-serif;
+         text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stage { position: relative; width: min(100vw, 960px, calc((100vh - 90px) * 1.77)); margin: 0 auto; }
+  canvas { display: block; width: 100%; image-rendering: pixelated; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2%;
+             align-items: center; justify-content: center; background: #0d0b14cc; }
+  #overlay[hidden] { display: none; }
+  h1 { margin: 0; font-size: clamp(18px, 4.5vw, 40px); color: #f2c14e; }
+  p { margin: 0; padding: 0 12px; font-size: clamp(12px, 2vw, 18px); }
+  button { font: inherit; font-weight: 600; padding: 6px 12px; border: 0; border-radius: 8px;
+           background: #f4efe6; color: #1d1b2a; cursor: pointer; }
+  .picks { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #pad { display: flex; justify-content: space-between; max-width: 960px; margin: 8px auto; padding: 0 12px; }
+  #pad button { min-width: 64px; min-height: 56px; margin: 0 3px; touch-action: none; }
+  a { color: #f2c14e; }
 </style>
 </head>
 <body>
-<h1>The Journey to Jasperkine</h1>
-<div>
-  <button data-anim="walk" aria-pressed="true">Walk</button>
-  <button data-anim="idle" aria-pressed="false">Stand</button>
-  <button id="flip">Turn around</button>
+<div id="stage">
+  <canvas width="320" height="180"></canvas>
+  <div id="overlay"></div>
 </div>
-<canvas width="192" height="72" aria-label="Jasper, Milo, David and Natalia"></canvas>
-<div class="names"><span>Jasper</span><span>Milo</span><span>David</span><span>Natalia</span></div>
-<script>
-const canvas = document.querySelector("canvas");
-const ctx = canvas.getContext("2d");
-let anim = "walk", left = false;
-
-document.querySelectorAll("[data-anim]").forEach(b => b.onclick = () => {
-  anim = b.dataset.anim;
-  document.querySelectorAll("[data-anim]").forEach(o => o.setAttribute("aria-pressed", o === b));
-});
-document.getElementById("flip").onclick = () => left = !left;
-
-const load = src => new Promise((ok, fail) => {
-  const img = new Image(); img.onload = () => ok(img); img.onerror = fail; img.src = src;
-});
-
-(async () => {
-  const meta = await (await fetch("assets/characters/characters.json")).json();
-  const sheets = await Promise.all(meta.characters.map(n => load(`assets/characters/${n}.png`)));
-  const { frameWidth: w, frameHeight: h } = meta;
-  const draw = t => {
-    const a = meta.animations[anim];
-    const frame = a.frames[Math.floor(t / 1000 * a.fps) % a.frames.length];
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#6a9a4a";
-    ctx.fillRect(0, 56, canvas.width, 16);
-    meta.characters.forEach((name, i) => {
-      ctx.save();
-      ctx.translate(i * 48 + 24, 8);
-      if (left) ctx.scale(-1, 1);
-      ctx.drawImage(sheets[i], frame * w, 0, w, h, -w / 2, 0, w, h);
-      ctx.restore();
-    });
-    requestAnimationFrame(draw);
-  };
-  requestAnimationFrame(draw);
-})();
-</script>
+<div id="pad">
+  <div><button data-key="left" aria-label="Walk left">◀</button><button data-key="right" aria-label="Walk right">▶</button></div>
+  <div><button data-key="jump">Jump</button><button data-key="magic">Magic</button></div>
+</div>
+<p>Arrows or A/D to walk · Space or W to jump · J or X for magic · <a href="characters.html">Meet the characters</a></p>
+<script src="js/scenery.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>

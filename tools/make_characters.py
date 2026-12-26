@@ -10,7 +10,7 @@ from PIL import Image
 
 W, H = 32, 48
 GROUND = 46          # row of the soles' outline is GROUND + 1
-FRAMES = ["idle0", "idle1", "walk0", "walk1", "walk2", "walk3"]
+FRAMES = ["idle0", "idle1", "walk0", "walk1", "walk2", "walk3", "punch", "jump"]
 OUT = Path(__file__).resolve().parent.parent / "assets" / "characters"
 
 def rgb(h):
@@ -172,6 +172,17 @@ def leg(c, hip_x, foot_x, lift, far):
         layer.rect(left, foot_y, right + 2, foot_y, shade(shoe, 0.75))
     return layer
 
+def punch_arm(c, sx, sy):
+    """Near arm thrust straight forward, for casting magic."""
+    layer = Layer()
+    reach = min(W - 4, sx + c["arm_len"] + 4)
+    for x in range(sx, reach + 1):
+        long = c["sleeve"] == "long" or x <= sx + (reach - sx) // 2
+        for y in range(sy, sy + c["arm_w"]):
+            layer[x, y] = rgb(c["top"]) if long else SKIN
+    layer.rect(reach + 1, sy, reach + 2, sy + c["arm_w"] - 1, SKIN)
+    return layer
+
 def arm(c, sx, sy, swing, far):
     layer = Layer()
     f = 0.8 if far else 1.0
@@ -240,6 +251,8 @@ def frame(name, pose):
         "walk2": (-half + 1, 0, half - 1, 0, half, 1),
         "walk3": (1, up + 1, -1, 0, 0, 0),
     }
+    poses["punch"] = (half + 1, 0, -half, 0, 0, 0)
+    poses["jump"] = (half, up + 2, -half, up + 1, half, 0)
     nf, nl, ff, fl, swing, bob = poses[pose]
     shoulder = c["torso"][0] + 2 + bob
     near_hip, far_hip = mid - 2, mid + 2
@@ -248,7 +261,8 @@ def frame(name, pose):
     stamp(img, leg(c, near_hip, near_hip + nf, nl, False))
     stamp(img, shaped_torso(c, bob) if "shape" in c else torso(c, bob))
     stamp(img, head(name, c, bob))
-    stamp(img, arm(c, x0 + 1, shoulder, swing, False))
+    stamp(img, punch_arm(c, x0 + 2, shoulder + 1) if pose == "punch"
+          else arm(c, x0 + 1, shoulder, swing, False))
     return img
 
 def main():
