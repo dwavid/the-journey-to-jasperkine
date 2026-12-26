@@ -27,14 +27,14 @@ EYE, WHITE = rgb("2a1c1c"), rgb("fbf8f2")
 # e eye, c cheek, m mouth, b beard, B beard shadow
 HEADS = {
     "jasper": [
-        ".....ssss.....",
-        "...slllssss...",
-        "..slllsssssss.",
-        ".sslssssssssss",
-        ".sssssssssssss",
+        "....ssssss....",
+        "..sslllsssss..",
+        ".sllsssssssss.",
+        ".slssssssssss.",
+        "ssssssssssssss",
         "Ssssswessswess",
-        "SsSsseesssees.",
-        "SSsccsssssscc.",
+        "SsSsseessseess",
+        "SSsccssssssccs",
         ".Sssssssmssss.",
         "..SSssssssSS..",
         "....SSSSSS....",
