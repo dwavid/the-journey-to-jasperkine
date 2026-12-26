@@ -4,10 +4,13 @@ A pixel art side scroller. Play it at https://dwavid.github.io/the-journey-to-ja
 
 ## Level 1: The Escape From Krampus
 
-Walk through the neighborhood, fall into the lagoon workshop, and beat Krampus.
+Walk through the neighborhood and fall into the flooded swamp workshop. Use magic to
+smash the attacking jack-in-the-boxes and break the chains on the cages, then beat Krampus.
+When he lunges to scare you, face away from him.
 
 - Walk: arrows or A/D. Jump: Space or W. Magic: J or X. Phones get on-screen buttons.
-- Game logic is in `js/game.js`, backgrounds in `js/scenery.js`.
+- Game logic is in `js/game.js`, backgrounds in `js/scenery.js`,
+  and the workshop in `js/workshop.js`.
 - Krampus is drawn by `tools/make_krampus.py`.
 
 ## Characters

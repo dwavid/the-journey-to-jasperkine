@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 W, H, FOOT = 96, 80, 78
-FRAMES = ["stand", "walk0", "walk1", "inhale", "roar", "windup", "swing"]
+FRAMES = ["stand", "walk0", "walk1", "inhale", "roar", "windup", "swing", "lunge"]
 OUT = Path(__file__).resolve().parent.parent / "assets" / "krampus.png"
 
 INK, FUR, FUR_D, FUR_L = "#150d14", "#4a3038", "#2f1e27", "#644249"
@@ -95,12 +95,12 @@ def frame(name):
     near, far = (38, 0), (52, 0)
     if name == "walk0": near, far = (46, 0), (44, 3)
     if name == "walk1": near, far = (32, 3), (57, 0)
-    lean = {"inhale": -5, "roar": 6, "windup": -4, "swing": 8}.get(name, 0)
+    lean = {"inhale": -5, "roar": 6, "windup": -4, "swing": 8, "lunge": 12}.get(name, 0)
     rise = -2 if name in ("inhale", "walk0") else 0
     X = 44 + lean
 
     # far arm
-    if name == "roar":
+    if name in ("roar", "lunge"):
         arm(img, (X + 6, 36), (X + 19, 34), (X + 26, 24), SUIT_D)
     else:
         arm(img, (X + 6, 36), (X + 15, 45), (X + 20, 53), SUIT_D)
@@ -125,7 +125,7 @@ def frame(name):
 
     # head
     hx = X + 4
-    hy = 31 + rise + {"swing": 3, "inhale": 1}.get(name, 0)
+    hy = 31 + rise + {"swing": 3, "inhale": 1, "lunge": 5}.get(name, 0)
     part(img, lambda d: d.ellipse([hx - 8, hy - 9, hx + 10, hy + 8], fill=SKIN))
     for side, ex in ((-1, hx - 8), (1, hx + 10)):                           # pointed ears
         part(img, lambda d: d.polygon([(ex, hy - 3), (ex + side * 7, hy - 6), (ex, hy + 3)], fill=SKIN))
@@ -148,7 +148,7 @@ def frame(name):
         d.line([(ex - 4 * inner, hy - 6), (ex + 3 * inner, hy - 2)], fill=INK, width=2)   # scowl
     d.polygon([(hx + 2, hy - 2), (hx + 5, hy + 2), (hx + 2, hy + 3)], fill=SKIN)         # hooked nose
     d.point((hx + 3, hy + 2), fill=INK)
-    if name == "roar":
+    if name in ("roar", "lunge"):
         d.polygon([(hx - 4, hy + 4), (hx + 3, hy + 6), (hx + 11, hy + 3), (hx + 9, hy + 13),
                    (hx + 3, hy + 16), (hx - 2, hy + 12)], fill="#4a0710", outline=INK)
         for fx in (-2, 8):
@@ -157,6 +157,10 @@ def frame(name):
             d.line([(hx + fx, hy + 6), (hx + fx, hy + 7)], fill=FANG)
             d.line([(hx + fx, hy + 13), (hx + fx, hy + 14)], fill=FANG)
         d.line([(hx + 3, hy + 12), (hx + 7, hy + 17), (hx + 5, hy + 22)], fill=TONGUE, width=3)
+        if name == "lunge":                                    # tongue lolling right out
+            d.line([(hx + 5, hy + 21), (hx + 9, hy + 27), (hx + 14, hy + 28)], fill=TONGUE, width=4)
+            for ex in (hx - 2, hx + 7):
+                d.point((ex, hy - 2), fill="#ff2a2a")
     else:
         d.polygon([(hx - 4, hy + 4), (hx + 3, hy + 6), (hx + 11, hy + 3), (hx + 8, hy + 8),
                    (hx + 3, hy + 10), (hx - 1, hy + 8)], fill="#4a0710", outline=INK)
@@ -183,7 +187,7 @@ def frame(name):
         hand, elbow, ball = (X - 16, 16), (X - 19, 30), (X - 26, 14)
     elif name == "swing":
         hand, elbow, ball = (X + 17, 48), (X + 2, 46), (X + 33, 62)
-    elif name == "roar":
+    elif name in ("roar", "lunge"):
         hand, elbow, ball = (X - 20, 28), (X - 19, 40), (X - 24, 52)
     else:
         hand, elbow, ball = (X - 9, 51), (X - 15, 43), (X - 23, 66)

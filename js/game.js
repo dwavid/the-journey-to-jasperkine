@@ -11,8 +11,8 @@
     natalia: { name: "Natalia", speed: 72, magic: 25 },
   };
   const FRAME = { idle: [0, 1], walk: [2, 3, 4, 5], punch: 6, jump: 7 };
-  const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6 };
-  const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, NOISE_AT = 560, SPRING_AT = 660;
+  const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6, lunge: 7 };
+  const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, MEET_AT = 645, BLOCK_AT = 715;
   const MAX_HP = 5, BOSS_HP = 80;
 
   const images = {};
@@ -62,7 +62,7 @@
   function newRun(hero) {
     S = { hero, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
           p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, hp: MAX_HP, stun: 0, safe: 0 },
-          boss: null, bolts: [], wave: null, paused: false };
+          boss: null, bolts: [], shop: Workshop.create() };
     say("A sunny day at home. Let's take a walk!", 3);
   }
   const say = (text, seconds = 2.5) => { S.message = text; S.messageT = seconds; };
@@ -74,8 +74,8 @@
     Object.assign(S.p, { x: ARENA + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
     S.boss = { x: ARENA + 250, y: GROUND_Y, face: -1, hp: BOSS_HP, state: "wait", timer: 1.6,
                hurt: 0, walk: 0, turn: 0 };
-    S.bolts = []; S.wave = null;
-    say("Krampus! Blast him with magic. Jump over his scary roar!", 3.5);
+    S.bolts = [];
+    say("When Krampus lunges to scare you, face AWAY from him!", 4);
   }
 
   function movePlayer(dt, minX, maxX) {
@@ -101,16 +101,23 @@
 
   const follow = max => { S.cam = Math.min(max, Math.max(0, S.p.x - 130)); };
 
-  function hitPlayer() {
-    const p = S.p, b = S.boss;
+  function hurt(direction) {
+    const p = S.p, fighting = S.scene === "fight";
     p.hp -= 1; p.safe = 1.3; p.stun = 0; p.vy = -110; p.y -= 1;
-    p.x = Math.min(END - 12, Math.max(ARENA + 12, p.x + b.face * 34));
+    p.x = Math.min(fighting ? END - 12 : BLOCK_AT, Math.max(fighting ? ARENA + 12 : 14,
+                   p.x + direction * (fighting ? 34 : 22)));
     S.shake = 0.3;
-    sound(180, 50, 0.3, "sawtooth", 0.12);
-    if (p.hp <= 0) {
-      go("lost");
-      show("Krampus got you!", "Take a deep breath. You can do this.", [["Try again", startFight]]);
-    }
+    sound(180, 50, 0.3, "sawtooth", 0.1);
+    if (p.hp > 0) return;
+    go("lost");
+    if (fighting) show("Krampus got you!", "Take a deep breath. You can do this.", [["Try again", startFight]]);
+    else show("Those boxes got you!", "Everything you broke stays broken.", [["Try again", restartWorkshop]]);
+  }
+
+  function restartWorkshop() {
+    go("workshop");
+    S.cam = 0; S.bolts = [];
+    Object.assign(S.p, { x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
   }
 
   function updateBoss(dt) {
@@ -133,20 +140,26 @@
       if (b.timer <= 0) {
         b.turn++;
         if (dist < 52 && b.turn % 2 === 0) to("windup", 0.6 / angry);
-        else { to("inhale", 0.85 / angry); sound(70, 140, 0.8, "sawtooth"); }
+        else {
+          to("inhale", 0.9 / angry); sound(70, 140, 0.8, "sawtooth");
+          say("He's going to scare you... turn around!", 1);
+        }
       }
     } else if (b.state === "inhale") {
-      if (b.timer <= 0) {
-        to("roar", 0.5);
-        S.wave = { x: b.x + b.face * 20, dir: b.face, left: 200 };
-        S.shake = 0.4;
-        sound(320, 60, 0.6, "sawtooth", 0.14);
+      track();
+      if (b.timer <= 0) { to("lunge", 0.7); b.checked = false; sound(260, 90, 0.45, "sawtooth", 0.09); }
+    } else if (b.state === "lunge") {
+      if (b.timer > 0.52 && dist > 40) b.x = Math.min(END - 30, Math.max(ARENA + 30, b.x + b.face * 260 * dt));
+      else if (!b.checked) {
+        b.checked = true;
+        const looking = (b.x - p.x) * p.face > 0;
+        if (looking && p.safe <= 0) { p.stun = 2.4; p.punch = 0; say("You're frozen with fright!", 1.8); }
+        else if (!looking) say("You didn't look! He can't scare you.", 1.8);
       }
-    } else if (b.state === "roar") {
       if (b.timer <= 0) to("charge", 3);
     } else if (b.state === "charge") {
       // he only rushes in if the scare worked
-      if (p.stun <= 0) { if (!S.wave) to("rest", 1.6 / angry); }
+      if (p.stun <= 0) to("rest", 1.6 / angry);
       else {
         track();
         if (dist > 40) walk(150); else to("windup", 0.3);
@@ -156,21 +169,10 @@
         to("swing", 0.35);
         sound(400, 90, 0.2, "square", 0.08);
         const ahead = (p.x - b.x) * b.face;
-        if (ahead > -10 && ahead < 62 && p.y > GROUND_Y - 30 && p.safe <= 0) hitPlayer();
+        if (ahead > -10 && ahead < 62 && p.y > GROUND_Y - 30 && p.safe <= 0) hurt(b.face);
       }
     } else if (b.state === "swing") {
       if (b.timer <= 0) to("rest", 1.3 / angry);
-    }
-
-    const w = S.wave;
-    if (w) {
-      const step = 160 * dt;
-      w.x += w.dir * step; w.left -= step;
-      if (Math.abs(w.x - p.x) < 9 && p.y > GROUND_Y - 14 && p.safe <= 0 && p.stun <= 0) {
-        p.stun = 2.4; p.punch = 0;
-        say("You're frozen with fright!", 1.8);
-        S.wave = null;
-      } else if (w.left <= 0) S.wave = null;
     }
 
     S.bolts = S.bolts.filter(bolt => {
@@ -179,7 +181,7 @@
       sound(900, 200, 0.15, "square", 0.07);
       return false;
     });
-    if (b.hp <= 0) { go("beaten"); S.wave = null; p.stun = 0; say("Krampus is beaten!", 3); }
+    if (b.hp <= 0) { go("beaten"); p.stun = 0; say("Krampus is beaten!", 3); }
   }
 
   function update(dt) {
@@ -202,38 +204,42 @@
         go("workshop");
         S.cam = 0;
         Object.assign(p, { x: 40, y: -20, vy: 0, face: 1 });
-        say("Where are we? A workshop... in a lagoon?", 3.5);
+        say("A flooded workshop! Free the children and smash the jack-in-the-boxes.", 4.5);
       }
     } else if (S.scene === "workshop") {
-      movePlayer(dt, 14, SPRING_AT);
+      const ready = Workshop.done(S.shop);
+      movePlayer(dt, 14, ready ? MEET_AT : BLOCK_AT);
+      Workshop.update(S, dt, { sound, hurt, say });
       follow(ARENA);
-      if (p.x >= NOISE_AT && !S.heard) {
-        S.heard = true;
-        say("*CLATTER!*  What was that noise?", 3);
-        sound(1200, 120, 0.25, "square", 0.1);
+      if (ready && p.x >= MEET_AT) {
+        go("meet");
+        S.boss = { x: 772, y: GROUND_Y + 62, face: -1, hp: BOSS_HP, state: "stand", hurt: 0, walk: 0 };
+        say("Someone is slowly standing up...", 2);
       }
-      if (p.x >= SPRING_AT) {
-        go("spring");
-        S.boss = { x: 772, y: GROUND_Y, face: -1, hp: BOSS_HP, state: "stand", hurt: 0, walk: 0 };
-        say("KRAMPUS!", 1.6);
-        S.shake = 0.5;
-        sound(300, 50, 0.9, "sawtooth", 0.16);
-      }
-    } else if (S.scene === "spring") {
-      // pops up, then leaps forward into his lair
+    } else if (S.scene === "meet") {
+      // no jump scare: he rises slowly, grumbles, and strolls off to his lair
       const b = S.boss;
-      S.bolts = []; p.punch = 0; p.walk = 0;
+      S.bolts = []; p.punch = 0; p.walk = 0; p.face = 1;
+      Workshop.update(S, dt, { sound, hurt, say });
       p.y = Math.min(GROUND_Y, p.y + 200 * dt);
-      if (T < 1.6) {
-        b.state = "roar";
-        b.y = GROUND_Y - Math.max(0, Math.sin(Math.min(1, T / 0.6) * Math.PI)) * 50;
-      } else {
-        const k = Math.min(1, (T - 1.6) / 1.4);
-        b.state = "stand"; b.face = 1;
-        b.x = 772 + (ARENA + 250 - 772) * k;
-        b.y = GROUND_Y - Math.sin(k * Math.PI) * 80;
-        S.cam += (ARENA - S.cam) * Math.min(1, dt * 1.5);
-        if (T > 3.2) { go("chase"); S.cam = Math.max(0, p.x - 130); say("He's getting away! Follow him!", 3); }
+      S.cam += (Math.min(ARENA, b.x - 200) - S.cam) * Math.min(1, dt * 2);
+      if (T < 2.5) b.y = GROUND_Y + 62 * (1 - T / 2.5);
+      else {
+        b.y = GROUND_Y;
+        if (!b.spoke) {
+          b.spoke = true;
+          say("Krampus: Ho, ho... who let my children go?", 2.6);
+          sound(130, 95, 0.5, "triangle", 0.05);
+        }
+        if (T > 5) {
+          b.face = 1; b.walk += dt; b.state = "stalk";
+          b.x = Math.min(ARENA + 250, b.x + 130 * dt);
+          if (b.x >= ARENA + 250) {
+            go("chase"); b.state = "stand";
+            S.cam = Math.max(0, p.x - 130);
+            say("He went into his lair. Follow him!", 3);
+          }
+        }
       }
     } else if (S.scene === "chase") {
       movePlayer(dt, 14, ARENA + 60);
@@ -311,21 +317,18 @@
       sprite(images[S.hero], FRAME.jump, 32, 48, S.cam + 160 + Math.sin(S.sceneT * 4) * 14, 112, 47,
              Math.floor(S.sceneT * 3) % 2);
     } else {
-      drawCave(g, S.cam, S.t);
-      if (S.boss && S.scene !== "lost" && !(S.scene === "spring" && S.sceneT < 1.6)) {
-        drawHidingBench(g, S.cam, S.t);
+      Workshop.drawBack(g, S.cam, S.t);
+      drawLair(g, S.cam, S.t);
+      if (S.boss) {
+        g.save();
+        g.beginPath(); g.rect(0, 0, VIEW_W, GROUND_Y + 2); g.clip();     // hides him below the floor
         drawBoss();
-      } else {
-        if (S.boss) drawBoss();                             // still behind his bench
-        drawHidingBench(g, S.cam, S.t);
+        g.restore();
       }
+      if (!S.boss || S.boss.x < 815) drawHidingBench(g, S.cam, S.t);
+      Workshop.drawThings(g, S.cam, S.t, S.shop);
       drawHero(p.x, p.y);
-      if (S.wave) {
-        for (let i = 0; i < 3; i++) {
-          const x = S.wave.x - S.wave.dir * i * 7 - S.cam, h = 12 - i * 3;
-          box(g, x, GROUND_Y - h, 3, h, ["#ff5a6a", "#c0304a", "#7a1c34"][i]);
-        }
-      }
+      Workshop.drawFront(g, S.cam, S.t, p);
     }
     for (const b of S.bolts) {
       const x = b.x - S.cam;
@@ -335,12 +338,22 @@
     }
     g.restore();
 
-    if (S.scene === "fight") {
+    if (S.scene === "fight" || S.scene === "workshop") {
       for (let i = 0; i < MAX_HP; i++) {
         const c = i < S.p.hp ? "#e8435a" : "#4a3a44";
         box(g, 6 + i * 11, 6, 3, 3, c); box(g, 11 + i * 11, 6, 3, 3, c);
         box(g, 6 + i * 11, 8, 8, 3, c); box(g, 8 + i * 11, 11, 4, 2, c);
       }
+    }
+    if (S.scene === "workshop") {
+      const kids = 6 - 2 * Workshop.cagesLeft(S.shop), boxes = 5 - Workshop.jacksLeft(S.shop);
+      g.font = "8px monospace";
+      g.textAlign = "right";
+      box(g, 180, 3, 137, 13, "#0d0b14dd");
+      g.fillStyle = "#f4efe6";
+      g.fillText(`Freed ${kids}/6  Boxes ${boxes}/5`, 312, 12);
+    }
+    if (S.scene === "fight") {
       box(g, 208, 6, 104, 8, "#f4efe6");
       box(g, 210, 8, 100, 4, "#3a2230");
       box(g, 210, 8, Math.round(100 * S.boss.hp / BOSS_HP), 4, "#c0304a");
@@ -348,10 +361,16 @@
     if (S.messageT > 0) {
       g.font = "8px monospace";
       g.textAlign = "center";
-      const w = Math.ceil(g.measureText(S.message).width) + 10;
-      box(g, 160 - w / 2, 22, w, 13, "#0d0b14dd");
+      // wrap long messages so they stay on screen
+      const lines = [""];
+      for (const word of S.message.split(" ")) {
+        const next = (lines.at(-1) + " " + word).trim();
+        if (g.measureText(next).width > 290) lines.push(word); else lines[lines.length - 1] = next;
+      }
+      const w = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 10;
+      box(g, 160 - w / 2, 22, w, 3 + lines.length * 10, "#0d0b14dd");
       g.fillStyle = "#f4efe6";
-      g.fillText(S.message, 160, 31);
+      lines.forEach((line, i) => g.fillText(line, 160, 31 + i * 10));
     }
   }
 
