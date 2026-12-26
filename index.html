@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Journey to Jasperkine – Characters</title>
+<style>
+  body { margin: 0; padding: 24px 16px; background: #1d1b2a; color: #f4efe6;
+         font: 16px/1.4 system-ui, sans-serif; text-align: center; }
+  canvas { width: 100%; max-width: 768px; background: #bcd6e8; image-rendering: pixelated; }
+  .names { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 768px; margin: 4px auto; }
+  button { font: inherit; margin: 12px 4px; padding: 8px 18px; }
+  button[aria-pressed="true"] { background: #f2c14e; border-color: #f2c14e; color: #1d1b2a; }
+</style>
+</head>
+<body>
+<h1>The Journey to Jasperkine</h1>
+<div>
+  <button data-anim="walk" aria-pressed="true">Walk</button>
+  <button data-anim="idle" aria-pressed="false">Stand</button>
+  <button id="flip">Turn around</button>
+</div>
+<canvas width="192" height="72" aria-label="Jasper, Milo, David and Natalia"></canvas>
+<div class="names"><span>Jasper</span><span>Milo</span><span>David</span><span>Natalia</span></div>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+let anim = "walk", left = false;
+
+document.querySelectorAll("[data-anim]").forEach(b => b.onclick = () => {
+  anim = b.dataset.anim;
+  document.querySelectorAll("[data-anim]").forEach(o => o.setAttribute("aria-pressed", o === b));
+});
+document.getElementById("flip").onclick = () => left = !left;
+
+const load = src => new Promise((ok, fail) => {
+  const img = new Image(); img.onload = () => ok(img); img.onerror = fail; img.src = src;
+});
+
+(async () => {
+  const meta = await (await fetch("assets/characters/characters.json")).json();
+  const sheets = await Promise.all(meta.characters.map(n => load(`assets/characters/${n}.png`)));
+  const { frameWidth: w, frameHeight: h } = meta;
+  const draw = t => {
+    const a = meta.animations[anim];
+    const frame = a.frames[Math.floor(t / 1000 * a.fps) % a.frames.length];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#6a9a4a";
+    ctx.fillRect(0, 56, canvas.width, 16);
+    meta.characters.forEach((name, i) => {
+      ctx.save();
+      ctx.translate(i * 48 + 24, 8);
+      if (left) ctx.scale(-1, 1);
+      ctx.drawImage(sheets[i], frame * w, 0, w, h, -w / 2, 0, w, h);
+      ctx.restore();
+    });
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
