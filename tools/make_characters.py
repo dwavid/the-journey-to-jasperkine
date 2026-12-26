@@ -27,67 +27,65 @@ EYE, WHITE = rgb("2a1c1c"), rgb("fbf8f2")
 # e eye, c cheek, m mouth, b beard, B beard shadow
 HEADS = {
     "jasper": [
-        ".....ssssss.....",
-        "...sslllssss....",
-        "..sllllsssssss..",
-        ".sslssssssssss..",
-        ".Ssssssssssssss.",
-        "Sssssssssssssss.",
-        "Ssssssswesswess.",
-        "sSssssseesseess.",
-        "sSssssseesseess.",
-        "SSsssccsssssscs.",
-        ".Sssssssssmssss.",
-        "..SSssssssssss..",
-        "....SSSSSSSS....",
+        ".....ssss.....",
+        "...slllssss...",
+        "..slllsssssss.",
+        ".sslssssssssss",
+        ".sssssssssssss",
+        "Ssssswessswess",
+        "SsSsseesssees.",
+        "SSsccsssssscc.",
+        ".Sssssssmssss.",
+        "..SSssssssSS..",
+        "....SSSSSS....",
     ],
     "milo": [
-        "....HHHHH.....",
-        "..HHhhhhhHH...",
-        ".hhhhhhhhhhH..",
-        "dhhhhhhhhhhhh.",
-        "dhhhhhhhhhhhh.",
-        "dhhhhhshhshhs.",
-        "dhhhhssssssss.",
-        "dhhhSSssssess.",
-        "ddhhSSssssesss",
-        "ddhhssssccsss.",
-        ".ddhsssssmms..",
-        "..d.SSsssss...",
-        "......SSS.....",
+        "....HHHHHH....",
+        "..HHhhhhhhHH..",
+        ".hhhhhhhhhhhh.",
+        "dhhhhhhhhhhhhh",
+        "dhhhhhhhhhhhhh",
+        "dhhhhshhsshshh",
+        "dhhSsssssssshd",
+        "dhSSssessssehd",
+        "dhSSssessSsehd",
+        "ddhSsccsssccs.",
+        ".dhsssssmmsss.",
+        "..d.SsssssSS..",
+        ".....SSSSSS...",
     ],
     "david": [
-        "....HHHHH.....",
-        "..HHhhhhhHH...",
-        ".hhhhhhhhhhh..",
-        ".dhhhhhhhhhhh.",
-        ".dhhhhsssssss.",
-        ".dhhhssssssss.",
-        ".dhhSSssssess.",
-        ".ddhSSbsssesss",
-        "..dssbbsssssss",
-        "...sbbbbbbmbb.",
-        "....Bbbbbbbbb.",
-        ".....BBbbbbB..",
+        "....HHHHHH....",
+        "..HHhhhhhhHH..",
+        ".hhhhhhhhhhhh.",
+        ".dhhhhhhhhhhhh",
+        ".dhhhssssssshh",
+        ".dhhSsessssesh",
+        ".dhSSsessSsesh",
+        ".dhsbssssSsssb",
+        "..dbbbbbbbbbbb",
+        "...bbbbmmmbbb.",
+        "....BbbbbbbbB.",
+        ".....BBBBBB...",
     ],
     "natalia": [
-        ".....HHHH......",
-        "...HHhhhhHH....",
-        "..hhhhhhhhhH...",
-        ".hhhhhhhhhhhh..",
-        ".hhhhhhhhhhhh..",
-        "dhhhhhhhhssss..",
-        "dhhhhhsssssss..",
-        "dhhhhhSSssess..",
-        "dhhhhhSsssesss.",
-        "dhhhhhsssccss..",
-        "dhhhhhdssssms..",
-        "dhhhhd.SSsss...",
-        "dhhhhd..SS.....",
-        "dhhhhd.........",
-        "dhhhhd.........",
-        ".dhhhd.........",
-        "..ddd..........",
+        ".....HHHHHH.....",
+        "...HHhhhhhhHH...",
+        "..hhhhhhhhhhhh..",
+        ".hhhhhhhhhhhhhh.",
+        ".hhhhhhhhshhhhh.",
+        "dhhhhhsssssshhh.",
+        "dhhhhsssssssshh.",
+        "dhhhSsesssseshh.",
+        "dhhhSsesssSeshh.",
+        "dhhhSccssssccdh.",
+        "dhhhhsssmmsshdh.",
+        "dhhhhd.SsssS.dh.",
+        "dhhhhd..SS...dh.",
+        "dhhhhd.......dd.",
+        "dhhhhd..........",
+        ".dhhhd..........",
+        "..ddd...........",
     ],
 }
 
@@ -95,7 +93,7 @@ HEADS = {
 CHARS = {
     "jasper": dict(
         hair=("7a4a2b", "9c6639", "55321f"), top="9fd3f2", pants="9fd3f2",
-        shoe=None, head_y=22, head_x=7, torso=(35, 41, 11, 20), hip=40,
+        shoe=None, head_y=25, head_x=9, torso=(35, 41, 11, 20), hip=40,
         leg_w=3, arm_w=3, arm_len=6, stride=3, sleeve="long", trim="ffffff"),
     "milo": dict(
         hair=("6b3f24", "8d5833", "48291a"), top="3f9a4e", pants="4a4c55",
@@ -109,9 +107,9 @@ CHARS = {
         hair=("2e1d1c", "4d3130", "1c1114"), top="7e48a8", pants="2b2a33",
         shoe="f4f2ee", head_y=4, head_x=8, torso=(16, 29, 12, 20), hip=29,
         leg_w=3, arm_w=2, arm_len=13, stride=5, sleeve="long", shoe_style="sneaker",
-        shape=[(14, 18), (13, 19), (13, 19), (13, 20), (13, 19), (13, 19), (14, 18),
-               (14, 18), (14, 18), (14, 19), (13, 19),     # shirt down to the waist
-               (13, 19), (13, 19), (13, 19), (13, 19)]),   # hips, in leggings
+        shape=[(14, 18), (12, 20), (12, 20), (12, 20), (12, 20), (13, 19), (13, 19),
+               (14, 18), (14, 18), (13, 19), (13, 19),     # shirt down to the waist
+               (12, 20), (12, 20), (12, 20), (13, 19)]),   # hips, in leggings
 }
 
 class Layer(dict):
@@ -143,7 +141,7 @@ def stamp(img, layer, outline=True):
 
 def leg(c, hip_x, foot_x, lift, far):
     layer = Layer()
-    f = 0.68 if far else 1.0
+    f = 0.8 if far else 1.0
     pants = shade(rgb(c["pants"]), f)
     foot_y = GROUND - lift
     hip = c["hip"]
@@ -176,7 +174,7 @@ def leg(c, hip_x, foot_x, lift, far):
 
 def arm(c, sx, sy, swing, far):
     layer = Layer()
-    f = 0.68 if far else 1.0
+    f = 0.8 if far else 1.0
     top, skin = shade(rgb(c["top"]), f), shade(SKIN, f)
     hx, hy = sx + swing, sy + c["arm_len"] - (1 if swing else 0)
     layer.limb(sx, sy, hx, hy, c["arm_w"], top)
@@ -235,21 +233,22 @@ def frame(name, pose):
     # (near foot offset, near lift, far foot offset, far lift, arm swing, bob)
     half = s // 2
     poses = {
-        "idle0": (1, 0, -2, 0, 0, 0),
-        "idle1": (1, 0, -2, 0, 0, 1),
-        "walk0": (half + 1, 0, -half - 1, 0, -half, 1),
-        "walk1": (0, 0, -1, up + 1, 0, 0),
-        "walk2": (-half - 1, 0, half + 1, 0, half, 1),
-        "walk3": (-1, up + 1, 0, 0, 0, 0),
+        "idle0": (0, 0, 0, 0, 0, 0),
+        "idle1": (0, 0, 0, 0, 0, 1),
+        "walk0": (half + 3, 0, -half - 3, 0, -half, 1),
+        "walk1": (1, 0, -1, up + 1, 0, 0),
+        "walk2": (-half + 1, 0, half - 1, 0, half, 1),
+        "walk3": (1, up + 1, -1, 0, 0, 0),
     }
     nf, nl, ff, fl, swing, bob = poses[pose]
     shoulder = c["torso"][0] + 2 + bob
-    stamp(img, arm(c, mid + 1, shoulder, -swing, True))
-    stamp(img, leg(c, mid - 1, mid + ff, fl, True))
-    stamp(img, leg(c, mid, mid + nf, nl, False))
+    near_hip, far_hip = mid - 2, mid + 2
+    stamp(img, arm(c, x1, shoulder, -swing, True))
+    stamp(img, leg(c, far_hip, far_hip + ff, fl, True))
+    stamp(img, leg(c, near_hip, near_hip + nf, nl, False))
     stamp(img, shaped_torso(c, bob) if "shape" in c else torso(c, bob))
     stamp(img, head(name, c, bob))
-    stamp(img, arm(c, mid - 1, shoulder, swing, False))
+    stamp(img, arm(c, x0 + 1, shoulder, swing, False))
     return img
 
 def main():
