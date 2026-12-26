@@ -27,18 +27,19 @@ EYE, WHITE = rgb("2a1c1c"), rgb("fbf8f2")
 # e eye, c cheek, m mouth, b beard, B beard shadow
 HEADS = {
     "jasper": [
-        ".....HHHH.....",
-        "...HHhhhhHH...",
-        "..hhhhhhhhhh..",
-        ".dhhhhhhhhhhh.",
-        ".dhhhhhhshhss.",
-        ".dhhhssssssss.",
-        ".dhhSSsssssess",
-        ".ddhSSsssssess",
-        "..ddssssccssss",
-        "...dssssssmss.",
-        "....SSsssssS..",
-        "......SSSS....",
+        ".....ssssss.....",
+        "...sslllssss....",
+        "..sllllsssssss..",
+        ".sslssssssssss..",
+        ".Ssssssssssssss.",
+        "Sssssssssssssss.",
+        "Ssssssswesswess.",
+        "sSssssseesseess.",
+        "sSssssseesseess.",
+        "SSsssccsssssscs.",
+        ".Sssssssssmssss.",
+        "..SSssssssssss..",
+        "....SSSSSSSS....",
     ],
     "milo": [
         "....HHHHH.....",
@@ -94,7 +95,7 @@ HEADS = {
 CHARS = {
     "jasper": dict(
         hair=("7a4a2b", "9c6639", "55321f"), top="9fd3f2", pants="9fd3f2",
-        shoe=None, head_y=23, head_x=9, torso=(35, 41, 11, 19), hip=40,
+        shoe=None, head_y=22, head_x=7, torso=(35, 41, 11, 20), hip=40,
         leg_w=3, arm_w=3, arm_len=6, stride=3, sleeve="long", trim="ffffff"),
     "milo": dict(
         hair=("6b3f24", "8d5833", "48291a"), top="3f9a4e", pants="4a4c55",
@@ -107,7 +108,10 @@ CHARS = {
     "natalia": dict(
         hair=("2e1d1c", "4d3130", "1c1114"), top="7e48a8", pants="2b2a33",
         shoe="f4f2ee", head_y=4, head_x=8, torso=(16, 29, 12, 20), hip=29,
-        leg_w=3, arm_w=3, arm_len=13, stride=5, sleeve="long", shoe_style="sneaker"),
+        leg_w=3, arm_w=2, arm_len=13, stride=5, sleeve="long", shoe_style="sneaker",
+        shape=[(14, 18), (13, 19), (13, 19), (13, 20), (13, 19), (13, 19), (14, 18),
+               (14, 18), (14, 18), (14, 19), (13, 19),     # shirt down to the waist
+               (13, 19), (13, 19), (13, 19), (13, 19)]),   # hips, in leggings
 }
 
 class Layer(dict):
@@ -199,10 +203,21 @@ def torso(c, dy):
         layer.rect(x0 + 2, y1, x1, y1, shade(rgb(c["pants"]), 0.85))
     return layer
 
+def shaped_torso(c, dy):
+    layer = Layer()
+    top, pants = rgb(c["top"]), rgb(c["pants"])
+    y0 = c["torso"][0]
+    for j, (x0, x1) in enumerate(c["shape"]):
+        color = top if j < 11 else pants
+        y = y0 + j + (dy if j < 11 else 0)          # hips stay put when bobbing
+        layer.rect(x0, y, x1, y, color)
+        layer[x0, y] = shade(color)
+    return layer
+
 def head(name, c, dy):
     base, hi, dark = (rgb(v) for v in c["hair"])
     colors = {"h": base, "H": hi, "d": dark, "s": SKIN, "S": SKIN_D,
-              "e": EYE, "c": BLUSH, "m": rgb("9a4a48"),
+              "e": EYE, "w": WHITE, "l": rgb("fcd3b0"), "c": BLUSH, "m": rgb("9a4a48"),
               "b": rgb("6e452c"), "B": rgb("4e2f1e")}
     layer = Layer()
     for j, row in enumerate(HEADS[name]):
@@ -232,7 +247,7 @@ def frame(name, pose):
     stamp(img, arm(c, mid + 1, shoulder, -swing, True))
     stamp(img, leg(c, mid - 1, mid + ff, fl, True))
     stamp(img, leg(c, mid, mid + nf, nl, False))
-    stamp(img, torso(c, bob))
+    stamp(img, shaped_torso(c, bob) if "shape" in c else torso(c, bob))
     stamp(img, head(name, c, bob))
     stamp(img, arm(c, mid - 1, shoulder, swing, False))
     return img
