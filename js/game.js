@@ -13,7 +13,7 @@
   const FRAME = { idle: [0, 1], walk: [2, 3, 4, 5], punch: 6, jump: 7 };
   const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6 };
   const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, NOISE_AT = 560, SPRING_AT = 660;
-  const MAX_HP = 5, BOSS_HP = 24;
+  const MAX_HP = 5, BOSS_HP = 80;
 
   const images = {};
   const load = (key, src) => new Promise((ok, fail) => {
