@@ -8,7 +8,8 @@ Walk through the neighborhood and fall into the flooded swamp workshop. Use magi
 smash the attacking jack-in-the-boxes and break the chains on the cages, then beat Krampus.
 When he lunges to scare you, face away from him.
 
-- Walk: arrows or A/D. Jump: Space or W. Attack: J or X (a punch above ground, magic below). Sound on/off: M. Phones get on-screen buttons.
+- Walk: arrows or A/D (press a direction twice to sprint). Jump: Space or W. Attack: J or X (a punch above ground, magic below; hold 3 seconds
+  and let go for a big blast). Sound on/off: M. Phones get on-screen buttons.
 - Music ("Jingle Bells", public domain) is generated in `js/music.js`.
 - Game logic is in `js/game.js`, backgrounds in `js/scenery.js`,
   and the workshop in `js/workshop.js`.

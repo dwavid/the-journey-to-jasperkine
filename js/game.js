@@ -14,6 +14,7 @@
   const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6, lunge: 7 };
   const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, MEET_AT = 645, BLOCK_AT = 715;
   const MAX_HP = 5, BOSS_HP = 80;
+  const FIRE_DELAY = 0.16, CHARGE_TIME = 3, CHARGE_DAMAGE = 8;
 
   const images = {};
   const load = (key, src) => new Promise((ok, fail) => {
@@ -25,8 +26,16 @@
 
   const keys = { left: false, right: false, jump: false, magic: false };
   const pressed = { jump: false, magic: false };
+  const lastTap = { left: -1e9, right: -1e9 };
+  let sprint = null;                       // the direction being sprinted in, if any
   const setKey = (k, down) => {
     if (down && !keys[k] && k in pressed) pressed[k] = true;
+    if (down && !keys[k] && k in lastTap) {
+      const now = performance.now();
+      if (now - lastTap[k] < 300) sprint = k;
+      lastTap[k] = now;
+    }
+    if (!down && sprint === k) sprint = null;
     keys[k] = down;
   };
   const KEYMAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
@@ -42,7 +51,12 @@
     b.onpointerdown = e => { e.preventDefault(); setKey(b.dataset.key, true); };
     b.onpointerup = b.onpointercancel = b.onpointerleave = () => setKey(b.dataset.key, false);
   });
-  addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
+  addEventListener("blur", () => {
+    Object.keys(keys).forEach(k => keys[k] = false);
+    sprint = null;
+    if (S) S.p.charge = 0;
+  });
+  document.getElementById("pad").oncontextmenu = e => e.preventDefault();   // long press = charging
 
   let audio, music;
   const SUNNY = ["title", "street", "crumble", "beaten", "won"];
@@ -78,7 +92,7 @@
   let S;                                 // everything about the current run
   function newRun(hero) {
     S = { hero, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
-          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, hp: MAX_HP, stun: 0, safe: 0 },
+          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, queued: 0, charge: 0, hp: MAX_HP, stun: 0, safe: 0 },
           boss: null, bolts: [], shop: Workshop.create() };
     say("A snowy day at home. Let's take a walk!", 3);
   }
@@ -88,7 +102,7 @@
   function startFight() {
     go("fight");
     S.cam = ARENA;
-    Object.assign(S.p, { x: ARENA + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
+    Object.assign(S.p, { charge: 0, x: ARENA + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
     S.boss = { x: ARENA + 250, y: GROUND_Y, face: -1, hp: BOSS_HP, state: "wait", timer: 1.6,
                hurt: 0, walk: 0, turn: 0 };
     S.bolts = [];
@@ -101,19 +115,36 @@
     const stunned = p.stun > 0;
     p.stun -= dt;
     const dir = stunned ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    if (dir) { p.face = dir; p.walk += dt; } else p.walk = 0;
-    p.x = Math.min(maxX, Math.max(minX, p.x + dir * hero.speed * dt));
+    const boost = sprint && dir === (sprint === "right" ? 1 : -1) ? 1.8 : 1;
+    if (dir) { p.face = dir; p.walk += dt * (boost > 1 ? 1.6 : 1); } else p.walk = 0;
+    p.x = Math.min(maxX, Math.max(minX, p.x + dir * hero.speed * boost * dt));
     if (pressed.jump && !stunned && p.y >= GROUND_Y) { p.vy = -170; sound(260, 520, 0.12); }
     p.vy += 480 * dt;
     p.y = Math.min(GROUND_Y, p.y + p.vy * dt);
     if (p.y >= GROUND_Y) p.vy = 0;
-    if (pressed.magic && !stunned && p.cool <= 0) {
-      p.cool = 0.5; p.punch = 0.22;
-      if (S.scene === "street") sound(300, 110, 0.09, "triangle", 0.08);    // just a punch up here
-      else {
-        S.bolts.push({ x: p.x + p.face * 14, y: p.y - hero.magic, dir: p.face });
-        sound(520, 1400, 0.18, "triangle", 0.09);
+    const underground = S.scene !== "street";
+    const shoot = power => {
+      p.cool = FIRE_DELAY; p.punch = 0.12; p.queued = 0;
+      S.bolts.push({ x: p.x + p.face * 14, y: p.y - hero.magic, dir: p.face, power });
+      if (power > 1) { sound(200, 1600, 0.45, "sawtooth", 0.1); S.shake = 0.15; }
+      else sound(520, 1400, 0.14, "triangle", 0.09);
+    };
+    // a press made just before the last shot finishes is remembered, so fast tapping never drops
+    if (pressed.magic) p.queued = 0.2; else p.queued -= dt;
+    if (p.queued > 0 && !stunned && p.cool <= 0) {
+      if (underground) shoot(1);
+      else {                                              // just a punch up here
+        p.cool = FIRE_DELAY; p.punch = 0.12; p.queued = 0;
+        sound(300, 110, 0.09, "triangle", 0.08);
       }
+    }
+    // hold the button to charge, let go to release
+    if (keys.magic && underground) {
+      if (p.charge < CHARGE_TIME && p.charge + dt >= CHARGE_TIME) sound(800, 1600, 0.3, "sine", 0.1);
+      p.charge += dt;
+    } else {
+      if (p.charge >= CHARGE_TIME && !stunned && underground) shoot(CHARGE_DAMAGE);
+      p.charge = 0;
     }
     for (const b of S.bolts) b.x += b.dir * 210 * dt;
     S.bolts = S.bolts.filter(b => b.x > S.cam - 10 && b.x < S.cam + VIEW_W + 10);
@@ -137,7 +168,7 @@
   function restartWorkshop() {
     go("workshop");
     S.cam = 0; S.bolts = [];
-    Object.assign(S.p, { x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
+    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
   }
 
   function updateBoss(dt) {
@@ -197,7 +228,7 @@
 
     S.bolts = S.bolts.filter(bolt => {
       if (Math.abs(bolt.x - b.x) > 18 || bolt.y < GROUND_Y - 70) return true;
-      b.hp -= 1; b.hurt = 0.15;
+      b.hp -= bolt.power; b.hurt = bolt.power > 1 ? 0.4 : 0.1;
       sound(900, 200, 0.15, "square", 0.07);
       return false;
     });
@@ -296,6 +327,15 @@
     if (p.safe > 0 && Math.floor(S.t * 12) % 2) return;
     const jitter = p.stun > 0 ? Math.round(Math.sin(S.t * 60)) : 0;
     sprite(images[S.hero], f, 32, 48, x + jitter, y, 47, p.face < 0);
+    if (p.charge > 0.3) {                                  // energy gathering at the hand
+      const k = Math.min(1, p.charge / CHARGE_TIME), full = k >= 1;
+      const hx = x - S.cam + p.face * 11, hy = y - HEROES[S.hero].magic;
+      const r = 1 + Math.round(k * 4) + (full ? Math.round(Math.sin(S.t * 25)) : 0);
+      box(g, hx - r, hy - r, r * 2, r * 2, full ? "#ffe36a" : "#7a5cff");
+      box(g, hx - 1, hy - 1, 2, 2, "#ffffff");
+      box(g, x - S.cam - 11, y - 52, 22, 4, "#0d0b14");
+      box(g, x - S.cam - 10, y - 51, Math.round(20 * k), 2, full ? "#ffe36a" : "#9fe8ff");
+    }
     if (p.stun > 0) {
       for (let i = 0; i < 3; i++) {
         const a = S.t * 6 + i * 2.1;
@@ -353,6 +393,14 @@
     }
     for (const b of S.bolts) {
       const x = b.x - S.cam;
+      if (b.power > 1) {                                  // the charged blast
+        box(g, x - b.dir * 22 - 6, b.y - 3, 12, 6, "#7a5cff");
+        box(g, x - 9, b.y - 6, 18, 12, "#ffe36a");
+        box(g, x - 6, b.y - 9, 12, 18, "#ffe36a");
+        box(g, x - 5, b.y - 5, 10, 10, "#9fe8ff");
+        box(g, x - 2, b.y - 2, 4, 4, "#ffffff");
+        continue;
+      }
       box(g, x - b.dir * 9, b.y - 1, 6, 2, "#7a5cff");
       box(g, x - 3, b.y - 3, 6, 6, "#9fe8ff");
       box(g, x - 1, b.y - 1, 2, 2, "#ffffff");
@@ -377,7 +425,7 @@
     if (S.scene === "fight") {
       box(g, 208, 6, 104, 8, "#f4efe6");
       box(g, 210, 8, 100, 4, "#3a2230");
-      box(g, 210, 8, Math.round(100 * S.boss.hp / BOSS_HP), 4, "#c0304a");
+      box(g, 210, 8, Math.round(100 * Math.max(0, S.boss.hp) / BOSS_HP), 4, "#c0304a");
     }
     if (S.messageT > 0) {
       g.font = "8px monospace";

@@ -48,17 +48,17 @@ const Workshop = (() => {
       const jack = w.jacks.find(j => j.hp > 0 &&
         (Math.abs(bolt.x - j.x) < 10 || (j.state === "pop" && Math.abs(bolt.x - j.x - j.dir * j.reach) < 8)));
       if (jack) {
-        jack.hp -= 1; jack.flash = 0.15;
+        jack.hp -= bolt.power; jack.flash = 0.15;
         api.sound(900, 200, 0.15, "square", 0.06);
-        if (!jack.hp) burst(w, jack.x, GROUND_Y - 12, ["#7a2e3a", "#c9a14a", "#d8d2c0"]);
+        if (jack.hp <= 0) burst(w, jack.x, GROUND_Y - 12, ["#7a2e3a", "#c9a14a", "#d8d2c0"]);
         check();
         return false;
       }
       const cage = w.cages.find(c => c.hp > 0 && Math.abs(bolt.x - c.x) < 18);
       if (!cage) return true;
-      cage.hp -= 1; cage.flash = 0.15;
+      cage.hp -= bolt.power; cage.flash = 0.15;
       api.sound(1500, 600, 0.12, "square", 0.05);
-      if (!cage.hp) {
+      if (cage.hp <= 0) {
         burst(w, cage.x, GROUND_Y - 24, ["#c8ced8", "#f2c14e", "#9fe8ff"]);
         api.sound(400, 1200, 0.5, "triangle", 0.08);
         api.say("The chain broke! The children are free!", 2);
