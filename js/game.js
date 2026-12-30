@@ -90,19 +90,6 @@
     osc.stop(now + seconds);
   }
 
-  // desktop only; browsers allow it only in answer to a click or key press, and Esc always leaves it
-  const desktop = matchMedia("(hover: hover) and (pointer: fine)");
-  const root = document.documentElement, full = document.getElementById("full");
-  const goFullscreen = () => {
-    if (desktop.matches && !document.fullscreenElement) root.requestFullscreen?.().catch(() => {});
-  };
-  const toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen() : goFullscreen();
-  full.hidden = !document.fullscreenEnabled;
-  full.onclick = () => { full.blur(); toggleFullscreen(); };
-  addEventListener("keydown", e => {
-    if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen();
-  });
-
   let S;                                 // everything about the current run
   function newRun(hero) {
     S = { hero, level: 1, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
@@ -581,7 +568,6 @@
     show("The Journey to Jasperkine", heading(),
       Object.entries(HEROES).map(([id, h]) => [h.name, () => {
         wakeAudio();
-        goFullscreen();
         newRun(id);
         if (startLevel === 2) startLagoon();
       }]));
