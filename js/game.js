@@ -1,4 +1,4 @@
-// Level 1: The Escape From Krampus
+// The game loop, Level 1: The Escape From Krampus, and the start of Level 2 (see lagoon.js)
 (() => {
   const canvas = document.querySelector("canvas");
   const g = canvas.getContext("2d");
@@ -13,6 +13,7 @@
   const FRAME = { idle: [0, 1], walk: [2, 3, 4, 5], punch: 6, jump: 7 };
   const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6, lunge: 7 };
   const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, MEET_AT = 645, BLOCK_AT = 715;
+  const PORTAL_X = END - 46;
   const MAX_HP = 5, BOSS_HP = 80;
   const FIRE_DELAY = 0.16, CHARGE_TIME = 3, CHARGE_DAMAGE = 8;
 
@@ -59,7 +60,7 @@
   document.getElementById("pad").oncontextmenu = e => e.preventDefault();   // long press = charging
 
   let audio, music;
-  const SUNNY = ["title", "street", "crumble", "beaten", "won"];
+  const SUNNY = ["title", "street", "crumble", "beaten", "drained", "won"];
   function wakeAudio() {
     if (!window.AudioContext) return;
     if (!audio) {
@@ -91,9 +92,9 @@
 
   let S;                                 // everything about the current run
   function newRun(hero) {
-    S = { hero, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
-          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, queued: 0, charge: 0, hp: MAX_HP, stun: 0, safe: 0 },
-          boss: null, bolts: [], shop: Workshop.create() };
+    S = { hero, level: 1, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
+          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, queued: 0, charge: 0, hp: MAX_HP, stun: 0, safe: 0, held: false },
+          boss: null, bolts: [], shop: Workshop.create(), lagoon: Lagoon.create() };
     say("A snowy day at home. Let's take a walk!", 3);
   }
   const say = (text, seconds = 2.5) => { S.message = text; S.messageT = seconds; };
@@ -111,7 +112,13 @@
 
   function movePlayer(dt, minX, maxX) {
     const p = S.p, hero = HEROES[S.hero];
+    S.minX = minX; S.maxX = maxX;
     p.cool -= dt; p.punch -= dt; p.safe -= dt;
+    const flyBolts = () => {
+      for (const b of S.bolts) b.x += b.dir * 210 * dt;
+      S.bolts = S.bolts.filter(b => b.x > S.cam - 10 && b.x < S.cam + VIEW_W + 10);
+    };
+    if (p.held) { p.charge = 0; p.queued = 0; return flyBolts(); }   // caught: no moving or magic
     const stunned = p.stun > 0;
     p.stun -= dt;
     const dir = stunned ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -146,29 +153,61 @@
       if (p.charge >= CHARGE_TIME && !stunned && underground) shoot(CHARGE_DAMAGE);
       p.charge = 0;
     }
-    for (const b of S.bolts) b.x += b.dir * 210 * dt;
-    S.bolts = S.bolts.filter(b => b.x > S.cam - 10 && b.x < S.cam + VIEW_W + 10);
+    flyBolts();
   }
 
   const follow = max => { S.cam = Math.min(max, Math.max(0, S.p.x - 130)); };
 
   function hurt(direction) {
-    const p = S.p, fighting = S.scene === "fight";
-    p.hp -= 1; p.safe = 1.3; p.stun = 0; p.vy = -110; p.y -= 1;
-    p.x = Math.min(fighting ? END - 12 : BLOCK_AT, Math.max(fighting ? ARENA + 12 : 14,
-                   p.x + direction * (fighting ? 34 : 22)));
-    S.shake = 0.3;
+    const p = S.p, fighting = S.scene === "fight" || S.scene === "thirst";
+    p.safe = 1.3; p.stun = 0; p.vy = -110; p.y -= 1;
+    p.x = Math.min(S.maxX, Math.max(S.minX, p.x + direction * (fighting ? 34 : 22)));
+    drain();
+  }
+
+  // lose a heart, without being knocked anywhere
+  function drain() {
+    const p = S.p;
+    p.hp -= 1; S.shake = 0.3;
     sound(180, 50, 0.3, "sawtooth", 0.1);
     if (p.hp > 0) return;
+    const [heading, text, retry] = {
+      fight: ["Krampus got you!", "Take a deep breath. You can do this.", startFight],
+      workshop: ["Those boxes got you!", "Everything you broke stays broken.", restartWorkshop],
+      lagoon: ["The blood people got you!", "The ones you splashed stay splashed.", restartLagoon],
+      thirst: ["The Bloodthirster got you!", "Jump his hearts and dodge the red circle.", startThirst],
+    }[S.scene];
     go("lost");
-    if (fighting) show("Krampus got you!", "Take a deep breath. You can do this.", [["Try again", startFight]]);
-    else show("Those boxes got you!", "Everything you broke stays broken.", [["Try again", restartWorkshop]]);
+    show(heading, text, [["Try again", retry]]);
   }
 
   function restartWorkshop() {
     go("workshop");
     S.cam = 0; S.bolts = [];
     Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
+  }
+
+  function restartLagoon() {
+    go("lagoon");
+    S.level = 2;
+    S.cam = 0; S.bolts = []; S.boss = null;
+    Lagoon.reset(S.lagoon);
+    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1, held: false });
+  }
+
+  function startLagoon() {
+    restartLagoon();
+    S.lagoon = Lagoon.create();
+    say("Wrath of the Bloodthirster! The blood people take two hits.", 4.5);
+  }
+
+  function startThirst() {
+    go("thirst");
+    S.cam = Lagoon.START; S.bolts = [];
+    Object.assign(S.p, { charge: 0, x: Lagoon.START + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP,
+                         stun: 0, safe: 1, held: false });
+    S.boss = Lagoon.createBoss();
+    say("The Bloodthirster! Jump over his purple hearts.", 4);
   }
 
   function updateBoss(dt) {
@@ -232,7 +271,7 @@
       sound(900, 200, 0.15, "square", 0.07);
       return false;
     });
-    if (b.hp <= 0) { go("beaten"); p.stun = 0; say("Krampus is beaten!", 3); }
+    if (b.hp <= 0) { go("beaten"); p.stun = 0; say("Krampus is beaten!", 2.5); }
   }
 
   function update(dt) {
@@ -302,8 +341,39 @@
     } else if (S.scene === "beaten") {
       movePlayer(dt, ARENA + 12, END - 12);
       if (T > 2.5) {
+        if (!S.portal) {
+          S.portal = true;
+          say("A black portal opened... step inside!", 4);
+          sound(60, 500, 1.2, "sawtooth", 0.1);
+        }
+        if (T > 3.5 && Math.abs(p.x - PORTAL_X) < 10) {
+          go("portal"); S.bolts = []; p.charge = 0; S.messageT = 0;
+          sound(600, 40, 1.8, "sawtooth", 0.1);
+        }
+      }
+    } else if (S.scene === "portal") {
+      if (T > 2) startLagoon();
+    } else if (S.scene === "lagoon") {
+      const clear = !Lagoon.left(S.lagoon);
+      movePlayer(dt, 14, clear ? Lagoon.START + 60 : Lagoon.START - 40);
+      Lagoon.update(S, dt, { sound, hurt, say });
+      if (S.scene === "lagoon") {                          // not just lost
+        follow(clear ? Lagoon.START : Lagoon.START - 40);
+        if (clear && p.x >= Lagoon.START + 50) startThirst();
+      }
+    } else if (S.scene === "thirst") {
+      const struggle = pressed.jump || pressed.magic;
+      movePlayer(dt, Lagoon.START + 12, Lagoon.END - 12);
+      Lagoon.updateBoss(S, dt, { sound, hurt, say, drain, struggle });
+      if (S.boss.hp <= 0 && S.scene === "thirst") {
+        go("drained"); p.held = false; S.boss.hearts = []; S.boss.state = "rest";
+        say("The Bloodthirster is beaten!", 3);
+      }
+    } else if (S.scene === "drained") {
+      movePlayer(dt, Lagoon.START + 12, Lagoon.END - 12);
+      if (T > 2.8) {
         go("won");
-        show("You escaped Krampus!", "Level 1 complete. The road to Jasperkine continues soon.",
+        show("You beat the Bloodthirster!", "Level 2 complete. The road to Jasperkine continues soon.",
              [["Play again", title]]);
       }
     }
@@ -356,6 +426,19 @@
                               box(g, b.x - S.cam - 1, b.y - 83, 3, 3, "#ffdd33");
   }
 
+  function drawPortal(x, y, size) {
+    const oval = (rx, color) => {
+      g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx * size, rx * 1.5 * size, 0, 0, 7); g.fill();
+    };
+    oval(19 + Math.sin(S.t * 7), "#7a3ad8");
+    oval(16, "#050208");
+    for (let i = 0; i < 30; i++) {
+      const k = (i / 30 + S.t * 0.4) % 1, a = i * 2.4 + S.t * 4;
+      box(g, x + Math.cos(a) * 15 * (1 - k) * size, y + Math.sin(a) * 22 * (1 - k) * size, 2, 2,
+          i % 3 ? "#4a1a8a" : "#b88aff");
+    }
+  }
+
   function draw() {
     g.save();
     if (S.shake > 0) g.translate(Math.round(Math.sin(S.t * 90) * 2), Math.round(Math.cos(S.t * 70)));
@@ -377,6 +460,14 @@
       }
       sprite(images[S.hero], FRAME.jump, 32, 48, S.cam + 160 + Math.sin(S.sceneT * 4) * 14, 112, 47,
              Math.floor(S.sceneT * 3) % 2);
+    } else if (S.level === 2) {
+      Lagoon.drawBack(g, S.cam, S.t);
+      const fade = S.scene === "drained" ? Math.max(0, 1 - S.sceneT / 2) : S.scene === "won" ? 0 : 1;
+      if (S.boss) Lagoon.drawBoss(g, S.cam, S.t, S.boss, images, fade);
+      Lagoon.drawThings(g, S.cam, S.t, S.lagoon, images);
+      drawHero(p.x, p.y);
+      Lagoon.drawFront(g, S.cam, S.t, p);
+      if (S.boss) Lagoon.drawAttacks(g, S.cam, S.t, S.boss, p);
     } else {
       Workshop.drawBack(g, S.cam, S.t);
       drawLair(g, S.cam, S.t);
@@ -388,8 +479,14 @@
       }
       if (!S.boss || S.boss.x < 815) drawHidingBench(g, S.cam, S.t);
       Workshop.drawThings(g, S.cam, S.t, S.shop);
-      drawHero(p.x, p.y);
+      const open = S.scene === "portal" ? 1 : S.scene === "beaten" ? Math.min(1, S.sceneT - 2.5) : 0;
+      if (open > 0) drawPortal(PORTAL_X - S.cam, GROUND_Y - 26, open);
+      if (S.scene !== "portal") drawHero(p.x, p.y);
       Workshop.drawFront(g, S.cam, S.t, p);
+      if (S.scene === "portal") {                           // swallowed up
+        const k = Math.min(1, S.sceneT / 2);
+        drawPortal(PORTAL_X - S.cam + (160 - PORTAL_X + S.cam) * k, GROUND_Y - 26 - 34 * k, 1 + k * k * 9);
+      }
     }
     for (const b of S.bolts) {
       const x = b.x - S.cam;
@@ -407,7 +504,7 @@
     }
     g.restore();
 
-    if (S.scene === "fight" || S.scene === "workshop") {
+    if (["workshop", "fight", "lagoon", "thirst"].includes(S.scene)) {
       for (let i = 0; i < MAX_HP; i++) {
         const c = i < S.p.hp ? "#e8435a" : "#4a3a44";
         box(g, 6 + i * 11, 6, 3, 3, c); box(g, 11 + i * 11, 6, 3, 3, c);
@@ -422,10 +519,18 @@
       g.fillStyle = "#f4efe6";
       g.fillText(`Freed ${kids}/6  Boxes ${boxes}/5`, 312, 12);
     }
-    if (S.scene === "fight") {
+    if (S.scene === "lagoon") {
+      g.font = "8px monospace";
+      g.textAlign = "right";
+      box(g, 208, 3, 109, 13, "#0d0b14dd");
+      g.fillStyle = "#f4efe6";
+      g.fillText(`Blood people ${8 - Lagoon.left(S.lagoon)}/8`, 312, 12);
+    }
+    if (S.scene === "fight" || S.scene === "thirst") {
+      const full = S.scene === "fight" ? BOSS_HP : Lagoon.BOSS_HP;
       box(g, 208, 6, 104, 8, "#f4efe6");
       box(g, 210, 8, 100, 4, "#3a2230");
-      box(g, 210, 8, Math.round(100 * Math.max(0, S.boss.hp) / BOSS_HP), 4, "#c0304a");
+      box(g, 210, 8, Math.round(100 * Math.max(0, S.boss.hp) / full), 4, "#c0304a");
     }
     if (S.messageT > 0) {
       g.font = "8px monospace";
@@ -454,21 +559,34 @@
     overlay.hidden = false;
   }
 
+  let startLevel = 1;
+  const LEVELS = { 1: "The Escape From Krampus", 2: "Wrath of the Bloodthirster" };
   function title() {
     newRun("jasper");
     S.scene = "title"; S.messageT = 0;
-    show("The Journey to Jasperkine", "Level 1: The Escape From Krampus<br>Who will you play?",
+    const heading = () => `Level ${startLevel}: ${LEVELS[startLevel]}<br>Who will you play?`;
+    show("The Journey to Jasperkine", heading(),
       Object.entries(HEROES).map(([id, h]) => [h.name, () => {
         wakeAudio();
         newRun(id);
+        if (startLevel === 2) startLagoon();
       }]));
+    const pick = document.createElement("button");
+    const label = () => { pick.textContent = `Switch to Level ${3 - startLevel}`; };
+    pick.onclick = () => {
+      startLevel = 3 - startLevel;
+      overlay.querySelector("p").innerHTML = heading();
+      label();
+    };
+    label();
+    overlay.append(pick);
   }
 
   let last;
   function loop(now) {
     const dt = Math.min(0.05, (now - (last ?? now)) / 1000);
     last = now;
-    music?.set(S.scene === "fight" ? "boss" : SUNNY.includes(S.scene) ? "jolly" : "creepy");
+    music?.set(S.scene === "fight" || S.scene === "thirst" ? "boss" : SUNNY.includes(S.scene) ? "jolly" : "creepy");
     if (S.scene === "title") { S.t += dt; drawStreet(g, 0, null, S.t); drawSnow(g, 0, S.t); }
     else {
       if (S.scene !== "lost" && S.scene !== "won") update(dt);
@@ -478,7 +596,8 @@
   }
 
   Promise.all([...Object.keys(HEROES).map(n => load(n, `assets/characters/${n}.png`)),
-               load("krampus", "assets/krampus.png")])
+               load("krampus", "assets/krampus.png"),
+               load("bloodfolk", "assets/bloodfolk.png"), load("bloodthirster", "assets/bloodthirster.png")])
     .then(() => {
       title();
       requestAnimationFrame(loop);
