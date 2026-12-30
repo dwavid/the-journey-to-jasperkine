@@ -14,7 +14,12 @@
   const KF = { stand: 0, walk0: 1, walk1: 2, inhale: 3, roar: 4, windup: 5, swing: 6, lunge: 7 };
   const HOLE_AT = 720, ARENA = 900, END = ARENA + VIEW_W, MEET_AT = 645, BLOCK_AT = 715;
   const PORTAL_X = END - 46;
-  const MAX_HP = 5, BOSS_HP = 80;
+  // Easy is the default; hard mode is the original balance. "pace" stretches warnings and pauses.
+  const EASY = { hp: 8, safe: 2.2, pace: 1.5, rage: 1, krampusHp: 35, stun: 1, jackHp: 1, jackWarn: 1.1,
+                 peopleSpeed: 0.55, thirstHp: 40, heartSpeed: 0.7, hearts: 1, squeezeWarn: 1.5, presses: 3, drains: 1 };
+  const HARD = { hp: 5, safe: 1.3, pace: 1, rage: 1.35, krampusHp: 80, stun: 2.4, jackHp: 2, jackWarn: 0.7,
+                 peopleSpeed: 1, thirstHp: 90, heartSpeed: 1, hearts: 2, squeezeWarn: 1, presses: 5, drains: 2 };
+  let hardMode = false;
   const FIRE_DELAY = 0.16, CHARGE_TIME = 3, CHARGE_DAMAGE = 8;
 
   const images = {};
@@ -92,9 +97,10 @@
 
   let S;                                 // everything about the current run
   function newRun(hero) {
-    S = { hero, level: 1, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
-          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, queued: 0, charge: 0, hp: MAX_HP, stun: 0, safe: 0, held: false },
-          boss: null, bolts: [], shop: Workshop.create(), lagoon: Lagoon.create() };
+    const d = hardMode ? HARD : EASY;
+    S = { d, hero, level: 1, scene: "street", t: 0, sceneT: 0, cam: 0, message: "", messageT: 0, shake: 0,
+          p: { x: 100, y: GROUND_Y, vy: 0, face: 1, walk: 0, punch: 0, cool: 0, queued: 0, charge: 0, hp: d.hp, stun: 0, safe: 0, held: false },
+          boss: null, bolts: [], shop: Workshop.create(d), lagoon: Lagoon.create() };
     say("A snowy day at home. Let's take a walk!", 3);
   }
   const say = (text, seconds = 2.5) => { S.message = text; S.messageT = seconds; };
@@ -103,8 +109,8 @@
   function startFight() {
     go("fight");
     S.cam = ARENA;
-    Object.assign(S.p, { charge: 0, x: ARENA + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
-    S.boss = { x: ARENA + 250, y: GROUND_Y, face: -1, hp: BOSS_HP, state: "wait", timer: 1.6,
+    Object.assign(S.p, { charge: 0, x: ARENA + 50, y: GROUND_Y, vy: 0, face: 1, hp: S.d.hp, stun: 0, safe: 1 });
+    S.boss = { x: ARENA + 250, y: GROUND_Y, face: -1, hp: S.d.krampusHp, state: "wait", timer: 1.6,
                hurt: 0, walk: 0, turn: 0 };
     S.bolts = [];
     say("When Krampus lunges to scare you, face AWAY from him!", 4);
@@ -160,7 +166,7 @@
 
   function hurt(direction) {
     const p = S.p, fighting = S.scene === "fight" || S.scene === "thirst";
-    p.safe = 1.3; p.stun = 0; p.vy = -110; p.y -= 1;
+    p.safe = S.d.safe; p.stun = 0; p.vy = -110; p.y -= 1;
     p.x = Math.min(S.maxX, Math.max(S.minX, p.x + direction * (fighting ? 34 : 22)));
     drain();
   }
@@ -184,7 +190,7 @@
   function restartWorkshop() {
     go("workshop");
     S.cam = 0; S.bolts = [];
-    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1 });
+    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: S.d.hp, stun: 0, safe: 1 });
   }
 
   function restartLagoon() {
@@ -192,7 +198,7 @@
     S.level = 2;
     S.cam = 0; S.bolts = []; S.boss = null;
     Lagoon.reset(S.lagoon);
-    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP, stun: 0, safe: 1, held: false });
+    Object.assign(S.p, { charge: 0, x: 40, y: GROUND_Y, vy: 0, face: 1, hp: S.d.hp, stun: 0, safe: 1, held: false });
   }
 
   function startLagoon() {
@@ -204,15 +210,15 @@
   function startThirst() {
     go("thirst");
     S.cam = Lagoon.START; S.bolts = [];
-    Object.assign(S.p, { charge: 0, x: Lagoon.START + 50, y: GROUND_Y, vy: 0, face: 1, hp: MAX_HP,
+    Object.assign(S.p, { charge: 0, x: Lagoon.START + 50, y: GROUND_Y, vy: 0, face: 1, hp: S.d.hp,
                          stun: 0, safe: 1, held: false });
-    S.boss = Lagoon.createBoss();
+    S.boss = Lagoon.createBoss(S.d);
     say("The Bloodthirster! Jump over his purple hearts.", 4);
   }
 
   function updateBoss(dt) {
     const b = S.boss, p = S.p;
-    const angry = b.hp <= BOSS_HP / 2 ? 1.35 : 1;
+    const angry = b.hp <= S.d.krampusHp / 2 ? S.d.rage : 1, pace = S.d.pace;
     const dist = Math.abs(p.x - b.x);
     b.timer -= dt; b.hurt -= dt;
     const to = (state, time) => { b.state = state; b.timer = time; };
@@ -223,15 +229,15 @@
     };
 
     if (b.state === "wait" || b.state === "rest") {
-      if (b.timer <= 0) to("stalk", 1.1 / angry);
+      if (b.timer <= 0) to("stalk", 1.1 * pace / angry);
     } else if (b.state === "stalk") {
       track();
       if (dist > 44) walk(34);
       if (b.timer <= 0) {
         b.turn++;
-        if (dist < 52 && b.turn % 2 === 0) to("windup", 0.6 / angry);
+        if (dist < 52 && b.turn % 2 === 0) to("windup", 0.6 * pace / angry);
         else {
-          to("inhale", 0.9 / angry); sound(70, 140, 0.8, "sawtooth");
+          to("inhale", 0.9 * pace / angry); sound(70, 140, 0.8, "sawtooth");
           say("He's going to scare you... turn around!", 1);
         }
       }
@@ -243,16 +249,16 @@
       else if (!b.checked) {
         b.checked = true;
         const looking = (b.x - p.x) * p.face > 0;
-        if (looking && p.safe <= 0) { p.stun = 2.4; p.punch = 0; say("You're frozen with fright!", 1.8); }
+        if (looking && p.safe <= 0) { p.stun = S.d.stun; p.punch = 0; say("You're frozen with fright!", 1.8); }
         else if (!looking) say("You didn't look! He can't scare you.", 1.8);
       }
       if (b.timer <= 0) to("charge", 3);
     } else if (b.state === "charge") {
       // he only rushes in if the scare worked
-      if (p.stun <= 0) to("rest", 1.6 / angry);
+      if (p.stun <= 0) to("rest", 1.6 * pace / angry);
       else {
         track();
-        if (dist > 40) walk(150); else to("windup", 0.3);
+        if (dist > 40) walk(150); else to("windup", 0.3 * pace);
       }
     } else if (b.state === "windup") {
       if (b.timer <= 0) {
@@ -262,7 +268,7 @@
         if (ahead > -10 && ahead < 62 && p.y > GROUND_Y - 30 && p.safe <= 0) hurt(b.face);
       }
     } else if (b.state === "swing") {
-      if (b.timer <= 0) to("rest", 1.3 / angry);
+      if (b.timer <= 0) to("rest", 1.3 * pace / angry);
     }
 
     S.bolts = S.bolts.filter(bolt => {
@@ -303,7 +309,7 @@
       follow(ARENA);
       if (ready && p.x >= MEET_AT) {
         go("meet");
-        S.boss = { x: 772, y: GROUND_Y + 62, face: -1, hp: BOSS_HP, state: "stand", hurt: 0, walk: 0 };
+        S.boss = { x: 772, y: GROUND_Y + 62, face: -1, hp: S.d.krampusHp, state: "stand", hurt: 0, walk: 0 };
         say("Someone is slowly standing up...", 2);
       }
     } else if (S.scene === "meet") {
@@ -467,7 +473,7 @@
       Lagoon.drawThings(g, S.cam, S.t, S.lagoon, images);
       drawHero(p.x, p.y);
       Lagoon.drawFront(g, S.cam, S.t, p);
-      if (S.boss) Lagoon.drawAttacks(g, S.cam, S.t, S.boss, p);
+      if (S.boss) Lagoon.drawAttacks(g, S.cam, S.t, S.boss, p, S.d);
     } else {
       Workshop.drawBack(g, S.cam, S.t);
       drawLair(g, S.cam, S.t);
@@ -505,7 +511,7 @@
     g.restore();
 
     if (["workshop", "fight", "lagoon", "thirst"].includes(S.scene)) {
-      for (let i = 0; i < MAX_HP; i++) {
+      for (let i = 0; i < S.d.hp; i++) {
         const c = i < S.p.hp ? "#e8435a" : "#4a3a44";
         box(g, 6 + i * 11, 6, 3, 3, c); box(g, 11 + i * 11, 6, 3, 3, c);
         box(g, 6 + i * 11, 8, 8, 3, c); box(g, 8 + i * 11, 11, 4, 2, c);
@@ -527,7 +533,7 @@
       g.fillText(`Blood people ${8 - Lagoon.left(S.lagoon)}/8`, 312, 12);
     }
     if (S.scene === "fight" || S.scene === "thirst") {
-      const full = S.scene === "fight" ? BOSS_HP : Lagoon.BOSS_HP;
+      const full = S.scene === "fight" ? S.d.krampusHp : S.d.thirstHp;
       box(g, 208, 6, 104, 8, "#f4efe6");
       box(g, 210, 8, 100, 4, "#3a2230");
       box(g, 210, 8, Math.round(100 * Math.max(0, S.boss.hp) / full), 4, "#c0304a");
@@ -571,6 +577,13 @@
         newRun(id);
         if (startLevel === 2) startLagoon();
       }]));
+    const mode = document.createElement("button");
+    const modeLabel = () => {
+      mode.textContent = hardMode ? "Hard mode: on" : "Hard mode: off";
+      mode.setAttribute("aria-pressed", hardMode);
+    };
+    mode.onclick = () => { hardMode = !hardMode; modeLabel(); };
+    modeLabel();
     const pick = document.createElement("button");
     const label = () => { pick.textContent = `Switch to Level ${3 - startLevel}`; };
     pick.onclick = () => {
@@ -579,7 +592,10 @@
       label();
     };
     label();
-    overlay.append(pick);
+    const options = document.createElement("div");
+    options.className = "picks";
+    options.append(pick, mode);
+    overlay.append(options);
   }
 
   let last;

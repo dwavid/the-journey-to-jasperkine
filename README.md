@@ -24,6 +24,11 @@ The title screen can also start straight at Level 2.
   the workshop in `js/workshop.js`, and Level 2 in `js/lagoon.js`.
 - Krampus is drawn by `tools/make_krampus.py`, and the Level 2 enemies by `tools/make_level2.py`.
 
+## Difficulty
+
+The game starts on easy. "Hard mode" on the title screen gives fewer hearts, much tougher bosses
+and faster enemies with shorter warnings. The numbers are `EASY` and `HARD` in `js/game.js`.
+
 ## Characters
 
 Jasper, Milo, David and Natalia. Sprite sheets are in `assets/characters/`

@@ -2,7 +2,6 @@
 const Lagoon = (() => {
   const START = 1100, END = START + VIEW_W;           // the Bloodthirster's arena
   const SPAWNS = [230, 340, 470, 560, 690, 780, 890, 970];
-  const BOSS_HP = 90;
 
   const person = (home, i) => ({ home, x: home, speed: 22 + (i % 3) * 6, hp: 2, flash: 0, state: "pool", timer: 0, face: -1 });
   const create = () => ({ people: SPAWNS.map(person), bits: [] });
@@ -42,7 +41,7 @@ const Lagoon = (() => {
       }
       const dist = Math.abs(p.x - e.x);
       e.near = dist < 34;
-      if (dist > 10 && dist < 200 && e.flash <= 0) e.x += e.face * e.speed * dt;
+      if (dist > 10 && dist < 200 && e.flash <= 0) e.x += e.face * e.speed * S.d.peopleSpeed * dt;
       if (dist < 14 && p.y > GROUND_Y - 24 && p.safe <= 0) api.hurt(e.face);
     }
     S.bolts = S.bolts.filter(bolt => {
@@ -61,12 +60,13 @@ const Lagoon = (() => {
   }
 
   // ---------- the Bloodthirster ----------
-  const createBoss = () => ({ x: START + 250, face: -1, hp: BOSS_HP, state: "wait", timer: 1.8,
+  const createBoss = d => ({ x: START + 250, face: -1, hp: d.thirstHp, state: "wait", timer: 1.8,
                               hurt: 0, walk: 0, turn: 0, hearts: [], shots: 0, ring: 0 });
 
   function updateBoss(S, dt, api) {
-    const b = S.boss, p = S.p;
-    const angry = b.hp <= BOSS_HP / 2;
+    const b = S.boss, p = S.p, d = S.d;
+    const angry = d.rage > 1 && b.hp <= d.thirstHp / 2;
+    const lock = 0.55 * d.squeezeWarn;                        // time to run once the circle stops
     const dist = Math.abs(p.x - b.x);
     const to = (state, time) => { b.state = state; b.timer = time; };
     const track = () => { b.face = p.x < b.x ? -1 : 1; };
@@ -74,7 +74,7 @@ const Lagoon = (() => {
     moveBits(S.lagoon, dt);
 
     if (b.state === "wait" || b.state === "rest") {
-      if (b.timer <= 0) to("stalk", angry ? 0.8 : 1.2);
+      if (b.timer <= 0) to("stalk", (angry ? 0.8 : 1.2) * d.pace);
     } else if (b.state === "stalk") {
       track();
       // he likes to keep his distance
@@ -86,10 +86,10 @@ const Lagoon = (() => {
       if (b.timer <= 0) {
         b.turn++;
         if (b.turn % 3 === 0 || (dist < 50 && b.turn % 2 === 0)) {
-          to("raise", angry ? 0.95 : 1.15); b.ring = p.x; api.sound(90, 300, 0.9, "sawtooth", 0.08);
+          to("raise", (angry ? 0.95 : 1.15) * d.squeezeWarn); b.ring = p.x; api.sound(90, 300, 0.9, "sawtooth", 0.08);
           api.say("He's going to squeeze you. Get out of the red circle!", 1.6);
         } else {
-          to("charge", angry ? 0.55 : 0.8); b.shots = angry ? 3 : 2;
+          to("charge", (angry ? 0.55 : 0.8) * d.pace); b.shots = d.hearts + (angry ? 1 : 0);
           api.sound(400, 900, 0.5, "sine", 0.07);
         }
       }
@@ -99,37 +99,37 @@ const Lagoon = (() => {
     } else if (b.state === "shoot") {
       if (b.timer <= 0) {
         if (b.shots > 0) {
-          b.shots--; b.timer = 0.85;
+          b.shots--; b.timer = 0.85 / d.heartSpeed;
           b.hearts.push({ x: b.x + b.face * 12, y: GROUND_Y - 48, dir: b.face });
           api.sound(700, 350, 0.2, "triangle", 0.09);
-        } else to("rest", angry ? 1 : 1.5);
+        } else to("rest", (angry ? 1 : 1.5) * d.pace);
       }
     } else if (b.state === "raise") {
       track();
-      if (b.timer > 0.55) b.ring = p.x;                       // the circle follows, then stops
+      if (b.timer > lock) b.ring = p.x;                       // the circle follows, then stops
       if (b.timer <= 0) {
         if (Math.abs(p.x - b.ring) < 18 && p.safe <= 0) {
-          to("squeeze", 2.1); b.drained = 0; b.presses = 0;
+          to("squeeze", 2.1 * d.squeezeWarn); b.drained = 0; b.presses = 0;
           Object.assign(p, { held: true, vy: 0, charge: 0, punch: 0, walk: 0, stun: 0 });
           api.sound(300, 60, 0.8, "sawtooth", 0.1);
           api.say("He's squeezing you! Tap Jump or Attack fast!", 2);
-        } else to("rest", angry ? 0.9 : 1.4);
+        } else to("rest", (angry ? 0.9 : 1.4) * d.pace);
       }
     } else if (b.state === "squeeze") {
       track();
       p.y += (GROUND_Y - 30 - p.y) * Math.min(1, dt * 8);
       if (api.struggle) { b.presses++; api.sound(500, 800, 0.05, "square", 0.04); }
-      const free = b.presses >= 5;
-      if (!free && b.drained < 2 && b.timer < [1.3, 0.3][b.drained]) { b.drained++; api.drain(); }
+      const free = b.presses >= d.presses;
+      if (!free && b.drained < d.drains && b.timer < [1.3, 0.3][b.drained]) { b.drained++; api.drain(); }
       if (free || b.timer <= 0) {
-        p.held = false; p.safe = 1.3;
+        p.held = false; p.safe = d.safe;
         if (free) api.say("You broke free!", 1.5);
-        to("rest", angry ? 1.2 : 1.7);
+        to("rest", (angry ? 1.2 : 1.7) * d.pace);
       }
     }
 
     for (const h of b.hearts) {
-      h.x += h.dir * (angry ? 125 : 105) * dt;
+      h.x += h.dir * (angry ? 125 : 105) * d.heartSpeed * dt;
       h.y += (GROUND_Y - 8 - h.y) * Math.min(1, dt * 6);      // dips low enough to jump over
     }
     b.hearts = b.hearts.filter(h => {
@@ -269,10 +269,10 @@ const Lagoon = (() => {
   }
 
   // hearts, the target circle and the blood being squeezed out of you
-  function drawAttacks(g, cam, t, b, p) {
+  function drawAttacks(g, cam, t, b, p, d) {
     for (const h of b.hearts) heart(g, h.x - cam, h.y, t);
     if (b.state === "raise") {
-      const x = b.ring - cam, color = b.timer > 0.55 || Math.floor(t * 14) % 2 ? "#ff3048" : "#ffffff";
+      const x = b.ring - cam, color = b.timer > 0.55 * d.squeezeWarn || Math.floor(t * 14) % 2 ? "#ff3048" : "#ffffff";
       for (let i = 0; i < 24; i++) {
         const a = i / 24 * Math.PI * 2 + t * 3;
         box(g, x + Math.cos(a) * 18, GROUND_Y - 1 + Math.sin(a) * 5, 2, 2, color);
@@ -288,7 +288,7 @@ const Lagoon = (() => {
       const k = wrap(t * 1.4 + i / 12, 1), hx = b.x - cam + b.face * 30, hy = GROUND_Y - 56;
       box(g, x + (hx - x) * k, y + (hy - y) * k - Math.sin(k * Math.PI) * 14, 3, 3, "#e8233a");
     }
-    for (let i = 0; i < 5; i++) box(g, Math.max(2, x - 14) + i * 6, p.y - 56, 4, 4, i < b.presses ? "#ffe36a" : "#4a3a44");
+    for (let i = 0; i < d.presses; i++) box(g, Math.max(2, x - 14) + i * 6, p.y - 56, 4, 4, i < b.presses ? "#ffe36a" : "#4a3a44");
   }
 
   // the lagoon of blood, drawn over everyone's feet
@@ -312,6 +312,6 @@ const Lagoon = (() => {
     g.restore();
   }
 
-  return { START, END, BOSS_HP, create, reset, left, update, createBoss, updateBoss,
+  return { START, END, create, reset, left, update, createBoss, updateBoss,
            drawBack, drawThings, drawBoss, drawAttacks, drawFront };
 })();

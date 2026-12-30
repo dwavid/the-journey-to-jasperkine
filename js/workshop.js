@@ -4,9 +4,9 @@ const Workshop = (() => {
   const KID_LOOKS = [["#6b3f24", "#e8a33a"], ["#1c1114", "#4aa3d8"], ["#d9a441", "#d8607a"],
                      ["#7a4a2b", "#59b36a"], ["#a5492a", "#8a6ad0"], ["#2e1d1c", "#e06a3a"]];
 
-  const create = () => ({
+  const create = d => ({
     cages: CAGES_X.map((x, i) => ({ x, hp: 3, flash: 0, freed: 0, kids: [KID_LOOKS[i * 2], KID_LOOKS[i * 2 + 1]] })),
-    jacks: JACKS_X.map(x => ({ x, hp: 2, flash: 0, state: "shut", timer: 0, reach: 0, dir: -1 })),
+    jacks: JACKS_X.map(x => ({ x, hp: d.jackHp, flash: 0, state: "shut", timer: 0, reach: 0, dir: -1 })),
     bits: [],
   });
   const jacksLeft = w => w.jacks.filter(j => j.hp > 0).length;
@@ -28,7 +28,7 @@ const Workshop = (() => {
       if (j.hp <= 0) continue;
       const near = Math.abs(p.x - j.x) < 68;
       if (j.state === "shut") {
-        if (near && j.timer <= 0) { j.state = "shake"; j.timer = 0.7; api.sound(500, 700, 0.1, "triangle", 0.04); }
+        if (near && j.timer <= 0) { j.state = "shake"; j.timer = S.d.jackWarn; api.sound(500, 700, 0.1, "triangle", 0.04); }
       } else if (j.state === "shake") {
         j.dir = p.x < j.x ? -1 : 1;
         if (j.timer <= 0) { j.state = "pop"; j.timer = 0.9; api.sound(200, 800, 0.2, "square", 0.05); }
@@ -36,7 +36,7 @@ const Workshop = (() => {
         j.reach = Math.sin(Math.min(1, (0.9 - j.timer) / 0.45) * Math.PI / 2) * 30;
         const headX = j.x + j.dir * j.reach;
         if (Math.abs(headX - p.x) < 10 && p.y > GROUND_Y - 14 && p.safe <= 0) api.hurt(j.dir);
-        if (j.timer <= 0) { j.state = "shut"; j.timer = 1.4; j.reach = 0; }
+        if (j.timer <= 0) { j.state = "shut"; j.timer = 1.4 * S.d.pace; j.reach = 0; }
       }
     }
     for (const c of w.cages) {
