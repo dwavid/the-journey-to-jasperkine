@@ -20,6 +20,18 @@
   #pad { display: flex; justify-content: space-between; max-width: 960px; margin: 8px auto; padding: 0 12px; }
   #pad button { min-width: 64px; min-height: 56px; margin: 0 3px; touch-action: none; }
   a { color: #f2c14e; }
+  /* desktop (mouse and keyboard): as big as the window allows, without the touch buttons */
+  @media (hover: hover) and (pointer: fine) {
+    #pad { display: none; }
+    #stage { width: min(100vw, (100vh - 80px) * 16 / 9); }
+    .help { font-size: 14px; margin-top: 6px; }
+  }
+  @media (hover: none), (pointer: coarse) { #full { display: none; } }
+  /* fullscreen: only the game, centered on black */
+  html:fullscreen body { display: flex; align-items: center; justify-content: center; height: 100vh;
+                         overflow: hidden; background: #000; }
+  html:fullscreen #stage { width: min(100vw, 100vh * 16 / 9); }
+  html:fullscreen #pad, html:fullscreen .help { display: none; }
 </style>
 </head>
 <body>
@@ -31,7 +43,7 @@
   <div><button data-key="left" aria-label="Walk left">◀</button><button data-key="right" aria-label="Walk right">▶</button></div>
   <div><button data-key="jump">Jump</button><button data-key="magic">Attack</button></div>
 </div>
-<p>Arrows or A/D to walk (press twice to sprint) · Space or W to jump · J or X to attack (underground: magic, hold 3 seconds for a big blast) · M for sound · <button id="mute">Sound: on</button> · <a href="characters.html">Meet the characters</a></p>
+<p class="help">Arrows or A/D to walk (press twice to sprint) · Space or W to jump · J or X to attack (underground: magic, hold 3 seconds for a big blast) · M for sound · <button id="mute">Sound: on</button> <button id="full">Fullscreen (F)</button> · <a href="characters.html">Meet the characters</a></p>
 <script src="js/scenery.js"></script>
 <script src="js/workshop.js"></script>
 <script src="js/lagoon.js"></script>

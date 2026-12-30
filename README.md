@@ -18,7 +18,8 @@ The title screen can also start straight at Level 2.
 ## Controls
 
 - Walk: arrows or A/D (press a direction twice to sprint). Jump: Space or W. Attack: J or X (a punch above ground, magic below; hold 3 seconds
-  and let go for a big blast). Sound on/off: M. Phones get on-screen buttons.
+  and let go for a big blast). Sound on/off: M. On desktop the game goes
+  fullscreen when you pick a character (F toggles it, Esc leaves). Phones get on-screen buttons.
 - Music ("Jingle Bells", public domain) is generated in `js/music.js`.
 - Game logic is in `js/game.js`, backgrounds in `js/scenery.js`,
   the workshop in `js/workshop.js`, and Level 2 in `js/lagoon.js`.
